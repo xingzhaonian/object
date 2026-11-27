@@ -13,5 +13,7 @@
             "cwd":"${fileDirname}",
             "justMyCode": true
         }
-    ]
+    ],
+    // 复合配置调试, 允许同时运行
+    "compounds": []
 }

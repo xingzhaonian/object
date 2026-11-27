@@ -3,7 +3,7 @@ import socket
 import time 
 import json
 ip = '127.0.0.1'
-port = 8080
+port = 8000
 
 client = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 client.connect((ip, port))
@@ -35,7 +35,7 @@ while True:
         data += res_data
         recv_size += len(res_data)
     
-    print(data.decode('gbk'))
+    print(data.decode('utf-8'))
     print(len(data))
 
 

@@ -83,7 +83,6 @@ result = corpsScore([5, 10, 30], [10, 15, 30], [2, 3, 4], [10, 15, 30])
 
 
 
-
 # 国战门客攻击，血量计算
 def stateFight_servantAttribute(ability=0, level=0, longmai_atk=0,longmai_hp=0, bonus=0, CriticalStrike=1):
     atk = ability * 100 + longmai_atk
@@ -133,5 +132,8 @@ def stateFight_scoutScore(servant_ability):
 
         
 
+
+def load_json(data):
+    pass
 
 

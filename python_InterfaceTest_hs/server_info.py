@@ -497,7 +497,4 @@ def GetServerPort( num, data):
         if str(num) == key:
             result.append(value)
     if result:
-        for i in result:
-            return i['server']['port']
-
-
+        return result[0]['server']['port']

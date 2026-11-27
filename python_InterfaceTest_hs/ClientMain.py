@@ -132,3 +132,9 @@ class Client(object):
         recv_msg = self.recv_message
         self.recv_message = ''
         return recv_msg
+
+
+
+
+
+

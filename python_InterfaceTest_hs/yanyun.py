@@ -10,7 +10,8 @@ import GmTools
 log_file_Path = 'D:\\' + 'BatchLoginLog.txt'
 open(log_file_Path,'w').close()
 
-login_msg = [{"cmd":"acterrioty.yyattack","params":{"activeId":"teYanyun-1","cityId":"411"},"uid":78000011,"ts":1974263721,"logints":1953130204,"rnum":28,"zoneid":78,"access_token":"Tc0MjYzNzIxTW1aaFlhY3RlcnJpb3R5Lnl5YXR0YWNrWTFZVGx","clientts":1974263721}]
+login_msg = [{"cmd":"acterrioty.yyattack","params":{"activeId":"teYanyun-1","cityId":"417"},"uid":78000011,"ts":1974263721,"logints":1953130204,"rnum":28,"zoneid":78,"access_token":"Tc0MjYzNzIxTW1aaFlhY3RlcnJpb3R5Lnl5YXR0YWNrWTFZVGx","clientts":1974263721}]
+login_msg_1 = [{"cmd":"acterrioty.yyautogem","params":{"activeId":"teYanyun-1","second":10,"num":50},"uid":81000007,"ts":1980418061,"logints":1955405576,"rnum":1436,"zoneid":81,"access_token":"TgwNDE4MDYxTW1WaE5hY3RlcnJpb3R5Lnl5YXV0bdlbWcxWlR","clientts":1980418061}]
 
 
 user_pid_list = ['cxk01', 'cxk01_1', 'cxk01_2', 'cxk01_3', 'cxk01_4', 'cxk01_5', \
@@ -21,7 +22,8 @@ user_pid_list = ['cxk01', 'cxk01_1', 'cxk01_2', 'cxk01_3', 'cxk01_4', 'cxk01_5',
                  'topatk01', 'atk01']
 
 
-user_pid_list_1 = ['test8', 'test18', 'test28', 'test38', 'test48', 'test10', 'test20', 'test30', 'test40', 'test50']
+user_pid_list_1 = [ 'test7','test17', 'test27', 'test37', 'test47', 'test57', 'test67', 'test77', 'test87', 'test97']
+user_pid_list_3 = [ 'test6','test16', 'test26', 'test36', 'test46', 'test56', 'test66', 'test76', 'test86', 'test96']
 
 
 # 获取test1-test100的pid列表
@@ -30,13 +32,9 @@ user_pid_list_2 = g.creat_pid_list('test1')
 #user_pid_list_2.extend(user_pid_list)
 
 
-server_list = [ 81]
+server_list = [81]
 def batch_login(user_list, server_list, msg_list):
     for each_server in server_list:
-        if each_server == 81:
-            user_list = ['test2', 'test12', 'test22', 'test32'] 
-        #if each_server == 78:
-        #    user_list = ['test7', 'test17', 'test27', 'test37']
         for each_user in user_list:
             clientmain = ClientMain.Client(each_user, each_server)
 
@@ -56,13 +54,9 @@ def batch_login(user_list, server_list, msg_list):
                 return_msg = json.loads(return_msg)
                 ts = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(return_msg['ts']))
                 print(return_msg)
-                #print('\n')
-                #with open(log_file_Path , 'a+', encoding='utf-8') as f:
-                #    f.write(str(ts) + str(return_msg['data']['userinfo']))
-                #    f.write('\n')
             recv_data_thread.stop()
             print(f'当前线程id--->{threading.get_ident()},线程总数量--->{threading.active_count()},所有线程--->{threading.enumerate()}', '\n')
-    #print('======================登录完毕=============================')
+
     recv_data_thread.stop()
     return token, uid, logints
 

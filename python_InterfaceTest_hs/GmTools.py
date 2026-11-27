@@ -1,17 +1,32 @@
 import requests
 import json
+import os
 import ClientMain
 import time 
 from bs4 import BeautifulSoup
-
+import random
 
 
 class GmTools(object):
-      
-      def __init__(self) -> None:
-            self.cooks = {
-      'gdf_gm_session': 'Nb3onAy1HtTu66YGUIxh3UutpOBfYmj00T6J6K00o83%2Fyn%2B3NTPiyztdLXV1kmAuA%2F%2BlaPwlIedC5jsel1iJ1VjgLGFpVDoD8WyQuI8rVWaGY0SuZwBzprEvaGQVbtuy6gDq1V9p6pP5s5DfTTqLrMQSQdAsfouMkTuKx4YCwQSTyCQOZzBzij7hnPjVvt9GPUH6X6mq9pZE3sVKs62wneC%2FjYVFucHx1G50dJILEy51iqRtoXSPWwHOgCmDxgdS0w8oIT%2By6lNEe%2FNuJCU7sHgmjZCiwsrEcGkGiAPVOMH1xZHvGMASUx3g%2Bx5Aw7v%2Bn0viWTBN6x0GWRCHv5jdJtaSPbHw3Ym4n2XJtv2UT8hHwxakiplrRaZNxy2DNB7s192ptG9DUKI4bmlVVodLJ%2F2GrdxrKQ8MncMI0qJPExNrRrfUIWc6t7uSvOrpBO4SDUvya%2FAw77T5l6403TXsUA3eBDQYy8%2FsYe66lGZ8hhHRb25c6efBREeth3Tgc2Z8LanyISfbkyTqeYznC0e2P7kZkXlEIBI%2BuzoKDvleIo3UrX%2BeOwRxw0PojS0FCWxRvmebw%2BiQWOqGw8x1Lb9tug%3D%3Db61311e1e7e83e618b7287ec23b49acf01b613d2',
-      }
+      # GM 后台地址
+      BASE_URL = 'http://192.168.8.83'
+
+      # 凭据文件, 查找顺序: 环境变量 GM_AUTH_FILE > GmTools.py 同目录 > 当前目录 > 用户目录
+      AUTH_FILE_NAME = 'gm_auth.json'
+
+      def __init__(self, username=None, password=None) -> None:
+            # 登录凭据: 参数 > 环境变量 GM_USERNAME/GM_PASSWORD > gm_auth.json
+            self.username = username or os.environ.get('GM_USERNAME') or None
+            self.password = password or os.environ.get('GM_PASSWORD') or None
+
+            # cookie 不再硬编码: 从凭据文件读上次的会话, 失效时用账号密码自动重新登录
+            self.auth_file = self._find_auth_file()
+            saved = self._read_json(self.auth_file) if self.auth_file else {}
+            self.username = self.username or saved.get('username') or None
+            self.password = self.password or saved.get('password') or None
+            cookie = saved.get('cookie')
+            self.cooks = {'gdf_gm_session': cookie} if cookie else {}
+
             self.headers = {
       'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7',
       'Accept-Language': 'zh-CN,zh;q=0.9,zh-TW;q=0.8',
@@ -19,7 +34,6 @@ class GmTools(object):
       'Connection': 'keep-alive',
       'Upgrade-Insecure-Requests': '1',
       'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/144.0.0.0 Safari/537.36',
-      # 'Cookie': 'gdf_gm_session=Nb3onAy1HtTu66YGUIxh3UutpOBfYmj00T6J6K00o83%2Fyn%2B3NTPiyztdLXV1kmAuA%2F%2BlaPwlIedC5jsel1iJ1VjgLGFpVDoD8WyQuI8rVWaGY0SuZwBzprEvaGQVbtuy6gDq1V9p6pP5s5DfTTqLrMQSQdAsfouMkTuKx4YCwQSTyCQOZzBzij7hnPjVvt9GPUH6X6mq9pZE3sVKs62wneC%2FjYVFucHx1G50dJILEy51iqRtoXSPWwHOgCmDxgdS0w8oIT%2By6lNEe%2FNuJCU7sHgmjZCiwsrEcGkGiAPVOMH1xZHvGMASUx3g%2Bx5Aw7v%2Bn0viWTBN6x0GWRCHv5jdJtaSPbHw3Ym4n2XJtv2UT8hHwxakiplrRaZNxy2DNB7s192ptG9DUKI4bmlVVodLJ%2F2GrdxrKQ8MncMI0qJPExNrRrfUIWc6t7uSvOrpBO4SDUvya%2FAw77T5l6403TXsUA3eBDQYy8%2FsYe66lGZ8hhHRb25c6efBREeth3Tgc2Z8LanyISfbkyTqeYznC0e2P7kZkXlEIBI%2BuzoKDvleIo3UrX%2BeOwRxw0PojS0FCWxRvmebw%2BiQWOqGw8x1Lb9tug%3D%3Db61311e1e7e83e618b7287ec23b49acf01b613d2',
       }
             self.params = {
       'uid': '79000822',
@@ -90,6 +104,128 @@ class GmTools(object):
       }
             
 
+      # ---------------- GM 登录 / 会话 ----------------
+
+      def _find_auth_file(self):
+            path = os.environ.get('GM_AUTH_FILE')
+            if path:
+                  return path if os.path.exists(path) else None
+            here = os.path.dirname(os.path.abspath(__file__))
+            for folder in (here, os.getcwd(), os.path.expanduser('~')):
+                  candidate = os.path.join(folder, self.AUTH_FILE_NAME)
+                  if os.path.exists(candidate):
+                        return candidate
+            return None
+
+      def _read_json(self, path):
+            try:
+                  with open(path, 'r', encoding='utf-8') as f:
+                        return json.load(f)
+            except Exception as e:
+                  print(f'读取 {path} 失败: {e}')
+                  return {}
+
+      def is_logged_in(self, cookie=None):
+            # 用 show_userinfo 探一下: 会话有效返回 200, 失效会被 302 到 /gm/login
+            cookie = cookie or self.cooks.get('gdf_gm_session')
+            if not cookie:
+                  return False
+            try:
+                  response = requests.get(
+                        self.BASE_URL + '/gm/app/role/show_userinfo',
+                        params={'uid': '1', 'zid': '', 'gm': 'local'},
+                        cookies={'gdf_gm_session': cookie},
+                        timeout=15,
+                        verify=False,
+                        allow_redirects=False,
+                  )
+            except requests.RequestException as e:
+                  print('检查 GM 会话时网络异常:', e)
+                  return False
+            return response.status_code == 200 and bool(response.text.strip())
+
+      def login(self, username=None, password=None):
+            # 用 GM 账号密码登录(/gm/login/submit), 成功后刷新 self.cooks 并写回凭据文件
+            username = username or self.username
+            password = password or self.password
+            if not username or not password:
+                  raise RuntimeError(
+                        '没有 GM 账号凭据, 无法自动登录。请在 gm_auth.json 里填 username/password, '
+                        '或设置环境变量 GM_USERNAME / GM_PASSWORD'
+                  )
+            
+            session = requests.Session()
+            session.get(self.BASE_URL + '/gm/login', timeout=15, verify=False)
+            response = session.post(
+                  self.BASE_URL + '/gm/login/submit',
+                  data={'username': username, 'password': password},
+                  headers={'Referer': self.BASE_URL + '/gm/login/goto_acc_index'},
+                  timeout=15,
+                  verify=False,
+                  allow_redirects=False,
+            )
+
+            # 登录成功后是 302 到平台选择页, 还要再进一次平台, /gm/app/* 才可用
+            platform_url = response.headers.get('Location')
+            if platform_url:
+                  page = session.get(
+                        requests.compat.urljoin(self.BASE_URL, platform_url),
+                        timeout=15,
+                        verify=False,
+                        allow_redirects=False,
+                  )
+                  for link in BeautifulSoup(page.text, 'lxml').find_all('a', href=True):
+                        if '/gm/app/' in link['href']:
+                              session.get(link['href'], timeout=15, verify=False, allow_redirects=False)
+                              break
+
+            cookie = session.cookies.get('gdf_gm_session')
+
+            if not cookie or not self.is_logged_in(cookie):
+                  raise RuntimeError(f'GM 自动登录失败(账号 {username}), 请确认账号密码正确, 且该账号允许网页密码登录')
+
+            self.cooks = {'gdf_gm_session': cookie}
+            self._cache_cookie(cookie)
+            print(f'GM 登录成功(账号 {username}), cookie 已更新')
+            return True
+
+      def _cache_cookie(self, cookie):
+            # 只回写凭据文件, 密码走环境变量时不落地
+            if not self.auth_file:
+                  return
+            try:
+                  data = self._read_json(self.auth_file)
+                  data['cookie'] = cookie
+                  with open(self.auth_file, 'w', encoding='utf-8') as f:
+                        json.dump(data, f, ensure_ascii=False, indent=2)
+            except Exception as e:
+                  print(f'缓存 cookie 到 {self.auth_file} 失败: {e}')
+
+      def ensure_session(self):
+            # 确保 cookie 可用, 失效则自动重新登录
+            if self.is_logged_in():
+                  return
+            print('GM 会话已失效, 尝试自动登录...')
+            self.login()
+
+      def _gm_get(self, url, check=True, **kwargs):
+            # 带会话的 GET: 被 302 到登录页时自动重登并重试一次
+            if check:
+                  self.ensure_session()
+            kwargs.setdefault('allow_redirects', False)
+            kwargs.setdefault('verify', False)
+            kwargs.setdefault('timeout', 30)
+            response = requests.get(url, cookies=self.cooks, **kwargs)
+            if response.status_code in (301, 302, 303, 307):
+                  print('GM 会话失效, 自动登录后重试...')
+                  self.login()
+                  response = requests.get(url, cookies=self.cooks, **kwargs)
+            if response.status_code in (301, 302, 303, 307):
+                  raise RuntimeError(
+                        f"GM 请求仍被重定向(HTTP {response.status_code} -> {response.headers.get('Location')}), 登录状态异常"
+                  )
+            return response
+
       # 生成 pid list (一般用于服务器生成的测试账号)
       def creat_pid_list(self, pid):
             result = []
@@ -104,10 +240,15 @@ class GmTools(object):
       # 获取pid对应服务器下的 uid(一般用于服务器生成的测试账号)
       def get_uid(self, pid_list, server):
             result = []
-            for i in pid_list:
-                  get_user_info = ClientMain.Client(i, server)
-                  user_uid = get_user_info.GetAccessToken()[1]
-                  result.append(user_uid)
+            server_list =  []
+            if not isinstance(server, list):
+                  server_list.append(server)
+            server_list.extend(server)
+            for k in server_list:
+                  for i in pid_list:
+                        get_user_info = ClientMain.Client(i, k)
+                        user_uid = get_user_info.GetAccessToken()[1]
+                        result.append(user_uid)
             return result
 
 
@@ -116,15 +257,14 @@ class GmTools(object):
             if not uid_list:
                   print('没有可执行的用户(uid不能为空)')
                   return None
+            self.ensure_session()
             
             for each_uid in uid_list:
                   self.params['uid'] = each_uid
-                  response = requests.get(
+                  response = self._gm_get(
                   'http://192.168.8.83/gm/app/testtool/reset_userinfo/1/27',
                   params=self.params,
-                  cookies=self.cooks,
                   headers=self.headers,
-                  verify=False,
             )
                   result = response.text[1:42] + '}'
                   result = result.encode().decode('unicode_escape')
@@ -142,12 +282,12 @@ class GmTools(object):
             if not uid:
                   print('没有可执行的用户(uid不能为空)')
                   return None
+            self.ensure_session()
             for each_uid in uid:
                   self.params['uid'] = each_uid
-                  respones = requests.get(
+                  respones = self._gm_get(
                         'http://192.168.8.83/gm/app/testtool/ajax_restsqltable/1',
                         headers=self.headers,
-                        cookies=self.cooks,
                         params=self.params
                   )
                   result = respones.text[1:42] + '}'
@@ -158,9 +298,8 @@ class GmTools(object):
       def increase_servant_level(self, uid):
 
             # 批量升级门客
-            cookies = {
-            'gdf_gm_session': 'aryD7HvOgapEg9Ms4KUd5jPopszk0YcBCysWsrVt9bJhuU8%2Fe9zGmqNXwOgJpdgdbp%2B1wvad5jByR5vz%2FbNLM2YetqidKsdc95JiewiAVPaRbMts4VCHfswz%2BnY3D%2F%2BYdgNNodCkyPBvoZ6jL3Jqk4ER28Tcd%2B%2BApI6OkUEhW1%2BmR9De9Y2O0%2FviavJJQ%2BxDii4Kgbx3EQGBi1i7lUxe1T13LUPSZS1gEtp%2Bv1eKXEvaFgTt9TYpeFNR0JzxvB1F%2BSnfNFoak5Bow3QEWVy0%2BZoW4ErfGb%2FsieicEOJqyCPskFcLPzQ%2FZKccgCIHLhUY57mtEzCyaS4vQCFMtHPhvAyjLLzBZAXcjNP%2BgaUFKnjsrpqIhvcvmPMDpp%2BlablVhivIScqnMBI3uzvSkARfQ%2FZ2uzXEX%2FXKthAADNI1Qjvrwxvf85z5MMxMm7S0kPQY3JuZwkJ4J3qFXacyrzoGggB6i8cdUcYrkAHGtbefuSEQs4abTRWzynvdaeGtJqUom2gTwGUZeqkZG%2FrwFT40rHSw86%2B8ByBBAQ1T2eX2BuQcszmioZQ4ECu8zyTsjrs8XH4pYscvIp6JRofhlDr5QQ%3D%3D2b8e83637df870e7971389aa4dd4263a6b1c12ea',
-            }
+            self.ensure_session()
+            cookies = self.cooks
 
             headers = {
             'Accept': '*/*',
@@ -171,7 +310,6 @@ class GmTools(object):
             'Referer': 'http://192.168.8.83/gm/app/role/show_servantinfo?uid=69000001&name=test81000002&zid=81&gm=local',
             'User-Agent': 'Mozilla/5.0 (Linux; Android 6.0; Nexus 5 Build/MRA58N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Mobile Safari/537.36',
             'X-Requested-With': 'XMLHttpRequest',
-            # 'Cookie':                                                   'gdf_gm_session=aryD7HvOgapEg9Ms4KUd5jPopszk0YcBCysWsrVt9bJhuU8%2Fe9zGmqNXwOgJpdgdbp%2B1wvad5jByR5vz%2FbNLM2YetqidKsdc95JiewiAVPaRbMts4VCHfswz%2BnY3D%2F%2BYdgNNodCkyPBvoZ6jL3Jqk4ER28Tcd%2B%2BApI6OkUEhW1%2BmR9De9Y2O0%2FviavJJQ%2BxDii4Kgbx3EQGBi1i7lUxe1T13LUPSZS1gEtp%2Bv1eKXEvaFgTt9TYpeFNR0JzxvB1F%2BSnfNFoak5Bow3QEWVy0%2BZoW4ErfGb%2FsieicEOJqyCPskFcLPzQ%2FZKccgCIHLhUY57mtEzCyaS4vQCFMtHPhvAyjLLzBZAXcjNP%2BgaUFKnjsrpqIhvcvmPMDpp%2BlablVhivIScqnMBI3uzvSkARfQ%2FZ2uzXEX%2FXKthAADNI1Qjvrwxvf85z5MMxMm7S0kPQY3JuZwkJ4J3qFXacyrzoGggB6i8cdUcYrkAHGtbefuSEQs4abTRWzynvdaeGtJqUom2gTwGUZeqkZG%2FrwFT40rHSw86%2B8ByBBAQ1T2eX2BuQcszmioZQ4ECu8zyTsjrs8XH4pYscvIp6JRofhlDr5QQ%3D%3D2b8e83637df870e7971389aa4dd4263a6b1c12ea',
             }
 
             data = {
@@ -197,10 +335,12 @@ class GmTools(object):
 
       def query_pid(self, uid):
             # 查询uid对应的pid
-            cookies = {
-            'gdf_gm_session': 'zRPQ7Ogxju19P3tLleckrw3RPrTb0mQZ1O1QEc%2BZNhUSo0C9t5%2FrPJ1wclDn8ZlX%2BElED1y3kt2xh1nY14Yk404ksEoip8nb2Oj63lOm2of%2BA2HPSzW%2BcifgqNud46dUQ4lf2hGUEL7MgmSkTBMnn4qrEJu%2BZFMZNS3tNbb96WPQRZTGhcKFpHXOjNzxTNYKl52HPdoUoZRnfL84pUZzQCI2wiwyugpuvaMpcvOU4p8AbA3fSPY3VuFyUbiQlbG3ddW%2BE4n%2FL%2BlEpoxBHEzx52P5OkLKjaseKSMOew2bslsclBNdQAW9NurXeRQtrc14%2Bxv2jeCyyFc1B2Xgo%2BaDysEckkNYU9a1ofRCj%2BlsDvMexdmgxIMFY1jZoORUReRQR3ymicaixXb%2B2TmsUL6c85CsJrS1Jt0xB9qZBdSCwNkpfuC8l5IM4GDJuYNMQXzi2ipwXpGYQcQR0caqJkuDsVueH5LCvL%2Bxxkaj%2FOGp1ngTEiIlQa0oqFkD49%2FtR1CTeb%2BjmSHCWNqfMh7fAefMOTPSEoKgxrgowle9jRSoQq%2BXfs1t%2F19ya0kQ%2F3uQAJ6KTx%2BfZpbSWGnuMEcWvoeCVw%3D%3D285eaaa6c0aeec55e1e348c6468b2294c8552a40',
-            }
+            self.ensure_session()   # 批量查询只校验/登录一次
+            if isinstance(uid, list):
+                  return [self._query_pid_one(each_uid) for each_uid in uid]
+            return self._query_pid_one(uid)
 
+      def _query_pid_one(self, uid):
             headers = {
             'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7',
             'Accept-Language': 'zh-CN,zh;q=0.9',
@@ -208,25 +348,23 @@ class GmTools(object):
             'Referer': 'http://192.168.8.83/gm/app/role/show_userinfo?gm=local',
             'Upgrade-Insecure-Requests': '1',
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36',
-            # 'Cookie': 'gdf_gm_session=zRPQ7Ogxju19P3tLleckrw3RPrTb0mQZ1O1QEc%2BZNhUSo0C9t5%2FrPJ1wclDn8ZlX%2BElED1y3kt2xh1nY14Yk404ksEoip8nb2Oj63lOm2of%2BA2HPSzW%2BcifgqNud46dUQ4lf2hGUEL7MgmSkTBMnn4qrEJu%2BZFMZNS3tNbb96WPQRZTGhcKFpHXOjNzxTNYKl52HPdoUoZRnfL84pUZzQCI2wiwyugpuvaMpcvOU4p8AbA3fSPY3VuFyUbiQlbG3ddW%2BE4n%2FL%2BlEpoxBHEzx52P5OkLKjaseKSMOew2bslsclBNdQAW9NurXeRQtrc14%2Bxv2jeCyyFc1B2Xgo%2BaDysEckkNYU9a1ofRCj%2BlsDvMexdmgxIMFY1jZoORUReRQR3ymicaixXb%2B2TmsUL6c85CsJrS1Jt0xB9qZBdSCwNkpfuC8l5IM4GDJuYNMQXzi2ipwXpGYQcQR0caqJkuDsVueH5LCvL%2Bxxkaj%2FOGp1ngTEiIlQa0oqFkD49%2FtR1CTeb%2BjmSHCWNqfMh7fAefMOTPSEoKgxrgowle9jRSoQq%2BXfs1t%2F19ya0kQ%2F3uQAJ6KTx%2BfZpbSWGnuMEcWvoeCVw%3D%3D285eaaa6c0aeec55e1e348c6468b2294c8552a40',
             }
 
             params = {
-            'uid': '61000010',
+            'uid': uid,
             'zid': '',
             'gm': 'local',
             }
-            
-            params['uid'] = uid
-            response = requests.get(
-            'http://192.168.8.83/gm/app/role/show_userinfo',
+
+            response = self._gm_get(
+            self.BASE_URL + '/gm/app/role/show_userinfo',
             params=params,
-            cookies=cookies,
             headers=headers,
-            verify=False,
+            check=False,
             )
 
-
+            if not response.text.strip():
+                  raise RuntimeError(f"查询 {uid} 时 GM 返回空页面, 会话可能有问题")
 
             soup = BeautifulSoup(response.text, 'lxml')
 
@@ -234,11 +372,11 @@ class GmTools(object):
             pid_input = soup.find('input', {'id': 'pid'})
             if pid_input:
                   pid_value = pid_input.get('value')
-                  #print(f"提取到的 PID: {pid_value}") 
+                  print(f"{uid}的PID为: {pid_value}") 
             else:
-                  print("未找到 pid 字段")
-                  print(response.text)
-            return pid_value
+                  print(f"未找到 pid 字段(uid={uid}), 页面片段: {response.text[:300]!r}")
+                  pid_value = None
+            return uid , pid_value
       
 
       def add_item(self, uid, item_id, item_num):
@@ -266,8 +404,8 @@ class GmTools(object):
                   "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36",
                   "X-Requested-With": "XMLHttpRequest",}
             
-            cookies = {
-                  "gdf_gm_session": "XMxSY03vg%2Fdme9T8tS3MsorvfsFkfc%2F22IgEddcDmi5FFMaG4v7nKB0YrcE41muVGfSx6o8VeODp5ehB8t1YpcqArQWwN1LJ%2Ff9LouOv71RzozXKYV3eYFCrvzx7bPz8ta9u%2BsUzvrjAfJT0LKmGpJeRtnRJFXbXel1UcwBnRH8inJyyueSoeHU1g949toJ31vlMu7M1ZMMVgyTTjCVRz%2F9VxHzJOSiLf2pFA8ptVOUBe47JBf1E8k%2Bt%2FNvfLEoD6oDtckUEiWxnlRC5Wo9D78OHClUMPLWVIBhRRYirLrv9tGCJ4VhUddk7d5IUyPNzeIpAiBimPvPHbz5ru%2BI8G%2Bji9mUZlZE%2BxGGIqTCjsShl2HJbgGnbC06I%2BT4UkW9AlEJUCadfDS%2FiiNqzJWbZizaNt4X2aIsHgGQh6A26Tc%2FP2AFSF4F9SAjrTeE56O16zU1cs4ovh6QcDSXxF7M7vzXwCHaA3xcsF8vs6M0K%2BT24xvfc6MlusrLOO%2F%2Fwge972UYasEJfpWM9R2WBGjCLNMvkEgt7D9XiaD9%2F%2FjCdpB9%2FyJLbCHqijUT%2FRkKO82z4hUqSNtKnrSF6VQQblcaKoA%3D%3D3991eb1dbc5b6d4d9d7b010da104acd8ca6eb138"}
+            cookies = self.cooks
+            self.ensure_session()
 
             for each_uid in uid_list:
                   for each_item in item_id_list:
@@ -289,7 +427,7 @@ class GmTools(object):
                         respone = requests.post('http://192.168.8.83/gm/app/role/update_storage/1', headers=headers_json, cookies=cookies, json=payload, verify=False, timeout=10)
                         #print(respone.text)
                         if '0' in respone.text:
-                              print(each_uid, '执行成功')
+                              print(each_uid, 'success')
                         del payload[splice_id]
 
 
@@ -304,21 +442,26 @@ if __name__ == '__main__':
       pid_list = g.creat_pid_list('test1')
 
       # 获取test账号的uid
-      uid_list = g.get_uid(pid_list, 78)
+      uid_list = g.get_uid(pid_list, [69])
+
 
       # 批量跳过test 账号的新手引导
       #g.ContinueBeginnerTools(uid_list)
 
       # 批量清除服务器的所有活动, 一般在清理数据库后使用
-      #g.ClearAllServerActivity([79000001, 80000001, 81000001])
+      #g.ClearAllServerActivity([61000010, 68000002, 71000001, 72000001, 78000002, 81000001, 86000001])
 
 
       # 批量升级门客
       #g.increase_servant_level(uid_list)
 
       # 批量添加道具, 参数1: uid,  参数2: item id,  参数3: item 数量;   如果要给批量门客加批量道具, uid 和 item id 用列表形式传参
-      g.add_item([81000011, 78000096, 61000018], [1001, 1002, 1003, 1004, 1005, 1006, 1007], 153)
+      #g.add_item(uid_list, [1181002, 1181004, 1181006, 1181008, 1182002, 1182004, 1182006, 1182008, 1183002, 1183004, 1183006, 1183008, 1183010, 1183012, 1183014, 1183016, 1183018, 1183020], 1)
 
       # 查询pid
-      #g.query_pid(79000120)
+      pid = g.query_pid(81000023)
+      print(pid)
+
+
+
 

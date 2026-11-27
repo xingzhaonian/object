@@ -18,7 +18,6 @@ def Transform_Dict(data, base_key=''):
                 result.append((new_key, value))
     return result
 
-print(Transform_Dict(dict_1))
 
 
 def calc_num(data_list):
@@ -63,6 +62,31 @@ def MultiplicationTable():
 
 
 
-#MultiplicationTable()
+import threading
 
+lock = threading.Lock()
+balance = 100
+
+def Deduction():
+    global balance
+
+    lock.acquire()
+    try:
+        temp = balance
+        temp -= 10
+        balance = temp
+    finally:
+        lock.release()
+
+#t1 = threading.Thread(target = Deduction)
+#t2 = threading.Thread(target = Deduction)
+
+#t1.start()
+#t2.start()
+
+#t1.join()
+#t2.join()
+
+
+#print(balance)
 

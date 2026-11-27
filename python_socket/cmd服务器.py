@@ -3,7 +3,7 @@ import socket
 import subprocess
 
 ip = '127.0.0.1'
-port = 8080
+port = 8000
 
 server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)  # 地址重用
