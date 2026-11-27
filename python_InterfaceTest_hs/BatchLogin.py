@@ -7,7 +7,7 @@ import easygui
 import time
 import GmTools
 
-# 写log的地址
+# 写log的地址  不易更改
 log_file_Path = 'D:\\' + 'BatchLoginResult.txt'
 open(log_file_Path,'w').close()
 
