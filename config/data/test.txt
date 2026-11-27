@@ -16,3 +16,4 @@
 "activity_short_term_goal_main_3","short_term_goal","Activity","Activity","icon_event_short_goal_gorilla","event_glory_past_get_points_task_name_7","event_glory_past_get_points_task_description_7","event_glory_past_get_points_task_description_7","activity_center_tag_hot","1","0","0","2","9999","7","","2","3","30600","0","1","","","","","",""
 "activity_short_term_goal_main_4","short_term_goal","Activity","Activity","icon_event_short_goal_hero","event_glory_past_get_points_task_name_9","event_glory_past_get_points_task_description_9","event_glory_past_get_points_task_description_9","activity_center_tag_hot","1","0","0","2","9999","7","","2","3","30600","0","1","","","","","",""
 
+测试文件
